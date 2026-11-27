@@ -8,6 +8,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Localizar projeto
+        run: |
+          CFG=$(find . -name capacitor.config.json -not -path '*/node_modules/*' | head -n1)
+          if [ -z "$CFG" ]; then
+            echo "ERRO: capacitor.config.json nao encontrado. Suba todos os arquivos do projeto (package.json, capacitor.config.json, pasta www)."
+            ls -R | head -50
+            exit 1
+          fi
+          echo "APP_DIR=$(dirname "$CFG")" >> $GITHUB_ENV
       - uses: actions/setup-node@v4
         with:
           node-version: 20
@@ -16,15 +25,19 @@ jobs:
           distribution: temurin
           java-version: 17
       - name: Instalar dependencias
+        working-directory: ${{ env.APP_DIR }}
         run: npm install
       - name: Criar projeto Android
+        working-directory: ${{ env.APP_DIR }}
         run: npx cap add android
       - name: Permissao de camera
+        working-directory: ${{ env.APP_DIR }}
         run: sed -i 's|<application|<uses-permission android:name="android.permission.CAMERA" />\n    <application|' android/app/src/main/AndroidManifest.xml
       - name: Sincronizar
+        working-directory: ${{ env.APP_DIR }}
         run: npx cap sync android
       - name: Compilar APK
-        working-directory: android
+        working-directory: ${{ env.APP_DIR }}/android
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug
@@ -32,4 +45,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: NutriFoto-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: ${{ env.APP_DIR }}/android/app/build/outputs/apk/debug/app-debug.apk
