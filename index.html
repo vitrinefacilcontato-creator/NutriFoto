@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>NutriFoto</title>
+<style>
+:root{--bg:#0d0d0f;--card:#18181c;--tx:#f4f4f5;--mu:#8b8b94;--ac:#d6f24a;--p:#ff6b4a;--c:#d6f24a;--g:#4aa8ff;--ln:#2a2a31}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,sans-serif;padding:env(safe-area-inset-top) 0 90px}
+.w{padding:16px}h1{font-size:24px;margin:8px 0 2px}.mu{color:var(--mu);font-size:14px}
+.card{background:var(--card);border:1px solid var(--ln);border-radius:20px;padding:16px;margin-top:14px}
+.row{display:flex;align-items:center;gap:16px}.grow{flex:1}
+.bar{height:6px;background:var(--ln);border-radius:9px;margin:4px 0 10px}.bar i{display:block;height:100%;border-radius:9px}
+.lb{display:flex;justify-content:space-between;font-size:13px}
+.ring{position:relative;width:120px;height:120px}.ring b{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:26px}
+.ring small{font-size:11px;color:var(--mu);font-weight:400}
+.btn{background:var(--ac);color:#111;border:0;border-radius:12px;padding:10px 16px;font-weight:700;font-size:15px}
+.btn.s{background:var(--ln);color:var(--tx)}
+.meal{display:flex;justify-content:space-between;padding:10px 0;border-top:1px solid var(--ln)}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;justify-content:space-around;align-items:center;background:#111114;border-top:1px solid var(--ln);padding:8px 0 calc(8px + env(safe-area-inset-bottom))}
+nav button{background:none;border:0;color:var(--mu);font-size:12px;padding:6px 10px}nav button.on{color:var(--ac)}
+nav .cam{background:var(--ac);color:#111;border-radius:50%;width:56px;height:56px;font-size:24px;margin-top:-26px}
+input[type=number],input[type=password],input[type=text]{width:100%;background:#0d0d0f;border:1px solid var(--ln);color:var(--tx);border-radius:10px;padding:10px;font-size:15px;margin:4px 0 10px}
+.hide{display:none}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:flex-end;z-index:9}
+.sheet{background:var(--card);width:100%;max-height:90vh;overflow:auto;border-radius:24px 24px 0 0;padding:18px}
+.sheet img{width:100%;border-radius:14px;max-height:200px;object-fit:cover}
+.chips{display:flex;gap:8px;margin:12px 0}.chip{flex:1;border-radius:12px;padding:8px;text-align:center;font-size:13px;background:#0d0d0f}
+</style></head><body>
+<div class="w" id="app"></div>
+<nav>
+<button data-t="hoje" class="on">Hoje</button><button data-t="diario">Diário</button>
+<button class="cam" id="cam">📷</button>
+<button data-t="progresso">Progresso</button><button data-t="metas">Metas</button></nav>
+<input type="file" id="file" accept="image/*" capture="environment" class="hide">
+<div class="modal hide" id="modal"><div class="sheet" id="sheet"></div></div>
+<script>
+const $=s=>document.querySelector(s);
+const ld=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
+const sv=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+let meals=ld('meals',[]),goals=ld('goals',{kcal:2000,p:140,c:220,g:65}),key=ld('key',''),tab='hoje',pending=null;
+const day=(d=new Date())=>d.toISOString().slice(0,10);
+const sum=ds=>meals.filter(m=>m.date===ds).reduce((a,m)=>({kcal:a.kcal+m.kcal,p:a.p+m.p,c:a.c+m.c,g:a.g+m.g}),{kcal:0,p:0,c:0,g:0});
+const bar=(n,v,t,col)=>`<div class="lb"><span>${n}</span><span>${Math.round(v)}/${t} g</span></div><div class="bar"><i style="width:${Math.min(100,v/t*100)}%;background:${col}"></i></div>`;
+function render(){
+ const a=$('#app'),t=sum(day());
+ if(tab==='hoje'){
+  const r=goals.kcal-t.kcal,pc=Math.min(1,t.kcal/goals.kcal),C=2*Math.PI*50;
+  const today=meals.filter(m=>m.date===day());
+  a.innerHTML=`<h1>Oi 👋</h1><div class="mu">${new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'})}</div>
+  <div class="card row"><div class="ring"><svg width="120" height="120" viewBox="0 0 120 120"><circle cx="60" cy="60" r="50" fill="none" stroke="#2a2a31" stroke-width="10"/><circle cx="60" cy="60" r="50" fill="none" stroke="${r<0?'#ff6b4a':'#d6f24a'}" stroke-width="10" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C*(1-pc)}" transform="rotate(-90 60 60)"/></svg><b>${Math.abs(Math.round(r))}<small>kcal ${r<0?'acima':'restantes'}</small></b></div>
+  <div class="grow">${bar('Proteína',t.p,goals.p,'var(--p)')}${bar('Carboidrato',t.c,goals.c,'var(--c)')}${bar('Gordura',t.g,goals.g,'var(--g)')}</div></div>
+  <div class="card"><b>✨ Pergunte ao Claude</b><p class="mu" id="ask">Peça uma sugestão para o resto do dia com base nas suas metas.</p><button class="btn" id="askb">O que eu janto?</button></div>
+  <div class="card"><b>Refeições de hoje</b>${today.map(m=>`<div class="meal"><span>${m.name}</span><span>${m.kcal} kcal</span></div>`).join('')||'<p class="mu">Nenhuma refeição ainda. Toque no 📷.</p>'}</div>`;
+  $('#askb').onclick=askClaude;
+ }
+ if(tab==='diario'||tab==='progresso'){
+  const days=[...Array(7)].map((_,i)=>{const d=new Date();d.setDate(d.getDate()-i);return day(d)});
+  a.innerHTML=`<h1>${tab==='diario'?'Diário':'Progresso'}</h1><div class="mu">Últimos 7 dias</div><div class="card">`+days.map(d=>{const s=sum(d);const lb=new Date(d+'T12:00').toLocaleDateString('pt-BR',{weekday:'short',day:'numeric',month:'numeric'});
+   return `<div class="lb"><span>${lb}</span><span>${s.kcal} kcal</span></div><div class="bar"><i style="width:${Math.min(100,s.kcal/goals.kcal*100)}%;background:${s.kcal>goals.kcal?'var(--p)':'var(--ac)'}"></i></div>`}).join('')+`</div>`;
+ }
+ if(tab==='metas'){
+  a.innerHTML=`<h1>Metas</h1><div class="card"><label class="mu">Calorias (kcal)</label><input type="number" id="gk" value="${goals.kcal}"><label class="mu">Proteína (g)</label><input type="number" id="gp" value="${goals.p}"><label class="mu">Carboidrato (g)</label><input type="number" id="gc" value="${goals.c}"><label class="mu">Gordura (g)</label><input type="number" id="gg" value="${goals.g}"><button class="btn" id="sg">Salvar metas</button></div>
+  <div class="card"><b>Chave da API Claude</b><p class="mu">Necessária para analisar fotos. Fica salva só no seu celular.</p><input type="password" id="ak" value="${key}" placeholder="sk-ant-..."><button class="btn" id="sk">Salvar chave</button></div>`;
+  $('#sg').onclick=()=>{goals={kcal:+$('#gk').value,p:+$('#gp').value,c:+$('#gc').value,g:+$('#gg').value};sv('goals',goals);alert('Metas salvas')};
+  $('#sk').onclick=()=>{key=$('#ak').value.trim();sv('key',key);alert('Chave salva')};
+ }
+}
+async function claude(content,max=1000){
+ if(!key){tab='metas';render();throw new Error('Adicione sua chave da API em Metas.')}
+ const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:'claude-sonnet-4-6',max_tokens:max,messages:[{role:'user',content}]})});
+ const d=await r.json();if(!r.ok)throw new Error(d.error?.message||'Erro na API');
+ return d.content.map(c=>c.text||'').join('');
+}
+async function askClaude(){
+ const t=sum(day());$('#ask').textContent='Pensando...';
+ try{$('#ask').textContent=await claude(`Sou brasileiro. Meta diária: ${goals.kcal} kcal, ${goals.p}g proteína, ${goals.c}g carbo, ${goals.g}g gordura. Já consumi hoje: ${t.kcal} kcal, ${Math.round(t.p)}g P, ${Math.round(t.c)}g C, ${Math.round(t.g)}g G. Sugira o que comer no resto do dia, em até 4 frases, em português.`,400)}catch(e){$('#ask').textContent=e.message}
+}
+function shrink(file){return new Promise((ok,no)=>{const im=new Image(),u=URL.createObjectURL(file);im.onload=()=>{const s=Math.min(1,1024/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*s;c.height=im.height*s;c.getContext('2d').drawImage(im,0,0,c.width,c.height);ok(c.toDataURL('image/jpeg',.8))};im.onerror=no;im.src=u})}
+function modal(h){$('#sheet').innerHTML=h;$('#modal').classList.remove('hide')}
+const close=()=>$('#modal').classList.add('hide');
+$('#cam').onclick=()=>$('#file').click();
+$('#file').onchange=async e=>{
+ const f=e.target.files[0];e.target.value='';if(!f)return;
+ try{
+  const url=await shrink(f);modal(`<img src="${url}"><p class="mu">Analisando o prato...</p>`);
+  const txt=await claude([{type:'image',source:{type:'base64',media_type:'image/jpeg',data:url.split(',')[1]}},{type:'text',text:'Analise este prato de comida. Responda SOMENTE com JSON, sem markdown: {"name":"nome curto do prato","kcal":numero,"p":gramas proteina,"c":gramas carboidrato,"g":gramas gordura,"items":[{"n":"alimento","q":"porção em g","k":kcal}],"tip":"dica curta em português"}. Estime com base na porção visível.'}],1000);
+  const j=JSON.parse(txt.replace(/```json|```/g,'').trim());pending=j;
+  modal(`<img src="${url}"><h2 style="margin:12px 0 0">${j.name}</h2><h1 style="margin:0">${Math.round(j.kcal)} kcal</h1>
+  <div class="chips"><div class="chip" style="color:var(--p)">${Math.round(j.p)}g<br>proteína</div><div class="chip" style="color:var(--c)">${Math.round(j.c)}g<br>carbo</div><div class="chip" style="color:var(--g)">${Math.round(j.g)}g<br>gordura</div></div>
+  ${(j.items||[]).map(i=>`<div class="meal"><span>${i.n} <span class="mu">${i.q}</span></span><span>${i.k} kcal</span></div>`).join('')}
+  <p class="mu">💡 ${j.tip||''}</p><div class="row"><button class="btn s grow" id="no">Descartar</button><button class="btn grow" id="yes">Salvar</button></div>`);
+  $('#no').onclick=close;
+  $('#yes').onclick=()=>{meals.push({id:Date.now(),date:day(),name:j.name,kcal:Math.round(j.kcal),p:+j.p,c:+j.c,g:+j.g});sv('meals',meals);close();tab='hoje';render()};
+ }catch(err){modal(`<p>${err.message}</p><button class="btn" id="ok">Fechar</button>`);$('#ok').onclick=close}
+};
+document.querySelectorAll('nav [data-t]').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav [data-t]').forEach(x=>x.classList.remove('on'));b.classList.add('on');tab=b.dataset.t;render()});
+render();
+</script></body></html>
